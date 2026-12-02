@@ -1,0 +1,43 @@
+:root {
+  /* Primary Palette: Pastel Yellow & Lavender */
+  --bg-yellow: #fff5c0;
+  --bg-yellow-soft: #fff9db;
+  --bg-lavender: #eadcff;
+  --bg-lavender-deep: #d6bcfa;
+
+  /* Supporting Palette: Cream, Soft Pink & Romantic Red */
+  --cream: #fffdf7;
+  --cream-warm: #fff8ea;
+  --soft-pink: #ffd6e4;
+  --pink-blush: #ffb3cc;
+  --heart-red: #e11d48;
+  --heart-red-bright: #f43f5e;
+  --heart-red-deep: #be123c;
+
+  /* Typography Colors */
+  --ink-primary: #432c52;
+  --ink-soft: #6d5380;
+  --ink-muted: #8e74a1;
+
+  /* Surfaces & Borders */
+  --card-bg: rgba(255, 253, 247, 0.88);
+  --card-border: rgba(214, 188, 250, 0.65);
+  --shadow-soft: 0 18px 45px rgba(109, 83, 128, 0.14);
+  --shadow-card: 0 12px 30px rgba(142, 116, 161, 0.16);
+  --shadow-btn: 0 8px 20px rgba(225, 29, 72, 0.22);
+
+  /* Fonts */
+  --font-display: 'Fredoka', 'Nunito', 'Trebuchet MS', sans-serif;
+  --font-body: 'Nunito', 'Segoe UI', sans-serif;
+  --font-script: 'Caveat', 'Georgia', cursive;
+
+  /* Radii */
+  --radius-sm: 12px;
+  --radius-md: 20px;
+  --radius-lg: 28px;
+  --radius-pill: 999px;
+
+  /* Timing */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+}
