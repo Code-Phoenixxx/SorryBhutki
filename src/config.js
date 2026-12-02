@@ -23,15 +23,15 @@ export const CONFIG = {
   // 2. PHOTOGRAPHS (Relative to public/ folder)
   images: {
     // Page 2: Photo inside the centerpiece picture frame
-    framePhoto: './assets/photos/page2-frame.jpg',
+    framePhoto: './assets/photos/page2-frame.jpeg',
     framePhotoAlt: 'A cherished memory of us',
 
     // Page 3: Top photograph (initially visible, brushed away by cursor)
-    revealTopPhoto: './assets/photos/page3-top.jpg',
+    revealTopPhoto: './assets/photos/page3-top.jpeg',
     revealTopPhotoAlt: 'Before you look closer',
 
     // Page 3: Bottom photograph (hidden underneath, progressively revealed)
-    revealBottomPhoto: './assets/photos/page3-bottom.svg',
+    revealBottomPhoto: './assets/photos/page3-bottom.png',
     revealBottomPhotoAlt: 'Our hidden memory together',
   },
 
@@ -67,14 +67,14 @@ export const CONFIG = {
 
   // 7. PAGE 4 — THE CUTE OUTRO (Edit your personal apology message here!)
   outroPage: {
-    heading: 'Thank you for forgiving me, Bhutki',
+    heading: 'I am very Sorry',
     // Replace this placeholder paragraph with your own heartfelt words:
     message:
-      'I am truly sorry for hurting you and making you feel anything less than deeply loved. ' +
-      'You mean the entire world to me — your smile, your warmth, your little laughs, and every quiet moment we share. ' +
-      'I promise to listen closer, hold your heart gentler, and never take a single moment with you for granted. ' +
-      'Thank you for being patient with me, and for letting me make things right. ♥',
-    signature: 'Always & forever yours',
+      'I love you a lot and I am truly sorry for hurting you. ' +
+      'You mean the entire world to me, everyday that we spend together, every moment we share, none of it can ever be replaced. ' +
+      'I promise to listen closer, be more patient with you and love you like the way you want me to. ' +
+      'I love you bhutki, more than I can ever express in words. ♥',
+    signature: 'Always & forever yours, Gublu ♥',
   },
 
   // 8. DECORATIVE ACCENTS

@@ -3,97 +3,8 @@ import { CONFIG } from '../config.js';
 const GRID_W = 48;
 const GRID_H = 36;
 const TOTAL_CELLS = GRID_W * GRID_H;
-const BLOB_POINTS = 18;
-
-/**
- * Draws an image onto a 2D canvas matching CSS `object-fit: cover`
- * so top and bottom layers stay perfectly aligned for any photo dimensions.
- */
-function drawImageCover(ctx, img, width, height) {
-  const imgRatio = img.naturalWidth / img.naturalHeight;
-  const boxRatio = width / height;
-  let sx = 0;
-  let sy = 0;
-  let sw = img.naturalWidth;
-  let sh = img.naturalHeight;
-
-  if (imgRatio > boxRatio) {
-    sw = img.naturalHeight * boxRatio;
-    sx = (img.naturalWidth - sw) * 0.5;
-  } else {
-    sh = img.naturalWidth / boxRatio;
-    sy = (img.naturalHeight - sh) * 0.5;
-  }
-
-  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, width, height);
-}
-
-/**
- * Traces a smooth closed organic liquid blob around (cx, cy) using
- * multi-harmonic radial modulation + velocity stretch, then erases
- * softly with a radial alpha gradient.
- */
-function stampLiquidBlob(ctx, cx, cy, baseRadius, phase, vx, vy, strength = 1) {
-  const speed = Math.min(Math.hypot(vx, vy), 32);
-  const moveAngle = speed > 0.5 ? Math.atan2(vy, vx) : 0;
-  const stretch = 1 + speed * 0.008;
-  const squash = 1 / Math.sqrt(stretch);
-
-  const pts = new Array(BLOB_POINTS);
-  let maxR = 0;
-
-  for (let i = 0; i < BLOB_POINTS; i++) {
-    const theta = (i / BLOB_POINTS) * Math.PI * 2;
-    const harmonic =
-      1 +
-      0.15 * Math.sin(3 * theta + phase) +
-      0.09 * Math.cos(5 * theta - phase * 1.3) +
-      0.06 * Math.sin(2 * theta + phase * 0.7);
-    const r = baseRadius * harmonic;
-    if (r > maxR) maxR = r;
-
-    // Local coordinates stretched along cursor motion axis
-    const lx = Math.cos(theta) * r;
-    const ly = Math.sin(theta) * r;
-    const cosA = Math.cos(-moveAngle);
-    const sinA = Math.sin(-moveAngle);
-    const rx = (lx * cosA - ly * sinA) * stretch;
-    const ry = (lx * sinA + ly * cosA) * squash;
-
-    const invCos = Math.cos(moveAngle);
-    const invSin = Math.sin(moveAngle);
-    pts[i] = {
-      x: cx + (rx * invCos - ry * invSin),
-      y: cy + (rx * invSin + ry * invCos),
-    };
-  }
-
-  const grad = ctx.createRadialGradient(cx, cy, maxR * 0.2, cx, cy, maxR * 1.06);
-  grad.addColorStop(0, `rgba(0, 0, 0, ${strength})`);
-  grad.addColorStop(0.68, `rgba(0, 0, 0, ${0.92 * strength})`);
-  grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-
-  ctx.save();
-  ctx.globalCompositeOperation = 'destination-out';
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-
-  const last = pts[BLOB_POINTS - 1];
-  const first = pts[0];
-  ctx.moveTo((last.x + first.x) * 0.5, (last.y + first.y) * 0.5);
-
-  for (let i = 0; i < BLOB_POINTS; i++) {
-    const curr = pts[i];
-    const next = pts[(i + 1) % BLOB_POINTS];
-    const midX = (curr.x + next.x) * 0.5;
-    const midY = (curr.y + next.y) * 0.5;
-    ctx.quadraticCurveTo(curr.x, curr.y, midX, midY);
-  }
-
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-}
+const BLOB_POINTS = 20;
+const MAX_TRAIL_BLOBS = 24;
 
 function createRevealCornerCharm(kind) {
   switch (kind) {
@@ -143,6 +54,92 @@ function createRevealCornerCharm(kind) {
   }
 }
 
+/**
+ * Draws an image onto a 2D canvas matching CSS `object-fit: cover`
+ * so top and bottom layers stay perfectly aligned for any photo dimensions.
+ */
+function drawImageCover(ctx, img, width, height) {
+  const imgRatio = img.naturalWidth / img.naturalHeight;
+  const boxRatio = width / height;
+  let sx = 0;
+  let sy = 0;
+  let sw = img.naturalWidth;
+  let sh = img.naturalHeight;
+
+  if (imgRatio > boxRatio) {
+    sw = img.naturalHeight * boxRatio;
+    sx = (img.naturalWidth - sw) * 0.5;
+  } else {
+    sh = img.naturalWidth / boxRatio;
+    sy = (img.naturalHeight - sh) * 0.5;
+  }
+
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, width, height);
+}
+
+/**
+ * Traces a smooth closed organic liquid blob around (cx, cy) using
+ * multi-harmonic radial modulation + velocity stretch, then punches a soft
+ * feathered window using `destination-out`.
+ */
+function punchLiquidBlob(ctx, cx, cy, baseRadius, phase, vx, vy, alpha = 1) {
+  if (baseRadius <= 1 || alpha <= 0.01) return;
+
+  const speed = Math.min(Math.hypot(vx, vy), 34);
+  const moveAngle = speed > 0.4 ? Math.atan2(vy, vx) : 0;
+  const stretch = 1 + speed * 0.011;
+  const squash = 1 / Math.sqrt(stretch);
+
+  const pts = new Array(BLOB_POINTS);
+  let maxR = 0;
+
+  for (let i = 0; i < BLOB_POINTS; i++) {
+    const theta = (i / BLOB_POINTS) * Math.PI * 2;
+    const harmonic =
+      1 +
+      0.16 * Math.sin(3 * theta + phase) +
+      0.1 * Math.cos(5 * theta - phase * 1.25) +
+      0.07 * Math.sin(2 * theta + phase * 0.7);
+    const r = baseRadius * harmonic;
+    if (r > maxR) maxR = r;
+
+    const lx = Math.cos(theta) * r;
+    const ly = Math.sin(theta) * r;
+    const cosA = Math.cos(-moveAngle);
+    const sinA = Math.sin(-moveAngle);
+    const rx = (lx * cosA - ly * sinA) * stretch;
+    const ry = (lx * sinA + ly * cosA) * squash;
+
+    const invCos = Math.cos(moveAngle);
+    const invSin = Math.sin(moveAngle);
+    pts[i] = {
+      x: cx + (rx * invCos - ry * invSin),
+      y: cy + (rx * invSin + ry * invCos),
+    };
+  }
+
+  const grad = ctx.createRadialGradient(cx, cy, maxR * 0.16, cx, cy, maxR * 1.06);
+  grad.addColorStop(0, `rgba(0, 0, 0, ${alpha})`);
+  grad.addColorStop(0.64, `rgba(0, 0, 0, ${0.9 * alpha})`);
+  grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+
+  const last = pts[BLOB_POINTS - 1];
+  const first = pts[0];
+  ctx.moveTo((last.x + first.x) * 0.5, (last.y + first.y) * 0.5);
+
+  for (let i = 0; i < BLOB_POINTS; i++) {
+    const curr = pts[i];
+    const next = pts[(i + 1) % BLOB_POINTS];
+    ctx.quadraticCurveTo(curr.x, curr.y, (curr.x + next.x) * 0.5, (curr.y + next.y) * 0.5);
+  }
+
+  ctx.closePath();
+  ctx.fill();
+}
+
 export function createLiquidRevealPage({ onForgive, onNotForgive }) {
   const threshold = CONFIG.revealPage.revealThreshold;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -180,7 +177,7 @@ export function createLiquidRevealPage({ onForgive, onNotForgive }) {
   const viewport = document.createElement('div');
   viewport.className = 'reveal-viewport';
 
-  // Bottom photograph (hidden initially, revealed by erasing top canvas)
+  // Bottom photograph (hidden beneath top photo canvas when cursor moves away)
   const bottomImg = document.createElement('img');
   bottomImg.className = 'reveal-bottom-img';
   bottomImg.src = CONFIG.images.revealBottomPhoto;
@@ -188,11 +185,15 @@ export function createLiquidRevealPage({ onForgive, onNotForgive }) {
   bottomImg.decoding = 'async';
   bottomImg.style.opacity = '0';
 
-  // Top canvas holding the top photograph
+  // Top canvas displaying the top photograph with live ephemeral liquid cursor cutouts
   const canvas = document.createElement('canvas');
   canvas.className = 'reveal-top-canvas';
 
-  // Lightweight GPU-composited liquid droplet cursor halo
+  // Offscreen cached top image buffer so restoring untouched areas takes a single blit
+  const topBuffer = document.createElement('canvas');
+  const topBufferCtx = topBuffer.getContext('2d');
+
+  // Lightweight GPU-transformed liquid cursor halo
   const cursorHalo = document.createElement('div');
   cursorHalo.className = 'liquid-cursor-indicator';
   cursorHalo.setAttribute('aria-hidden', 'true');
@@ -237,44 +238,71 @@ export function createLiquidRevealPage({ onForgive, onNotForgive }) {
   stage.append(hint, frame, apologyArea);
   section.appendChild(stage);
 
-  // State for reveal tracking & smooth 60fps painting
-  const coverageGrid = new Uint8Array(TOTAL_CELLS);
-  let coveredCount = 0;
-  let hasStartedBrushing = false;
+  // Ephemeral liquid cursor & exploration state
+  const exploredGrid = new Uint8Array(TOTAL_CELLS);
+  let exploredCount = 0;
+  let hasStartedExploring = false;
   let hasTriggeredReveal = false;
   let canvasReady = false;
-  let logicalW = 700;
-  let logicalH = 525;
+  let destroyed = false;
+
+  let logicalW = 820;
+  let logicalH = 615;
   let dpr = 1;
-  let phase = 0.4;
-  let lastPt = null;
-  let pendingPoint = null;
+
+  let pointerInside = false;
+  let cursorPresence = 0;
+  let targetX = 0;
+  let targetY = 0;
+  let smoothX = 0;
+  let smoothY = 0;
+  let velX = 0;
+  let velY = 0;
+  let lastTrailX = null;
+  let lastTrailY = null;
+  let wobblePhase = 0.4;
+  let lastFrameTime = 0;
   let rafId = null;
-  let activeDroplets = [];
+
+  let trailBlobs = [];
 
   const ctx = canvas.getContext('2d');
 
-  // Preload top image and draw onto canvas
   const topImg = new Image();
   topImg.decoding = 'async';
   topImg.onload = () => {
-    logicalW = viewport.clientWidth || 700;
-    logicalH = viewport.clientHeight || 525;
+    if (destroyed) return;
+    logicalW = viewport.clientWidth || 820;
+    logicalH = viewport.clientHeight || 615;
     dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    canvas.width = Math.round(logicalW * dpr);
-    canvas.height = Math.round(logicalH * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawImageCover(ctx, topImg, logicalW, logicalH);
+
+    const bufW = Math.round(logicalW * dpr);
+    const bufH = Math.round(logicalH * dpr);
+    canvas.width = bufW;
+    canvas.height = bufH;
+    topBuffer.width = bufW;
+    topBuffer.height = bufH;
+
+    topBufferCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawImageCover(topBufferCtx, topImg, logicalW, logicalH);
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(topBuffer, 0, 0);
     bottomImg.style.opacity = '1';
     canvasReady = true;
   };
   topImg.src = CONFIG.images.revealTopPhoto;
 
-  function markCoverage(cx, cy, radius) {
+  function getBaseRadius() {
+    return Math.max(82, logicalW * 0.145);
+  }
+
+  function markExploration(cx, cy, radius) {
+    if (hasTriggeredReveal) return;
     const nx = cx / logicalW;
     const ny = cy / logicalH;
-    const rx = (radius * 0.85) / logicalW;
-    const ry = (radius * 0.85) / logicalH;
+    const rx = (radius * 0.9) / logicalW;
+    const ry = (radius * 0.9) / logicalH;
 
     const minGX = Math.max(0, Math.floor((nx - rx) * GRID_W));
     const maxGX = Math.min(GRID_W - 1, Math.floor((nx + rx) * GRID_W));
@@ -286,108 +314,125 @@ export function createLiquidRevealPage({ onForgive, onNotForgive }) {
       const dy = (cyNorm - ny) / ry;
       for (let gx = minGX; gx <= maxGX; gx++) {
         const idx = gy * GRID_W + gx;
-        if (coverageGrid[idx] === 1) continue;
+        if (exploredGrid[idx] === 1) continue;
         const cxNorm = (gx + 0.5) / GRID_W;
         const dx = (cxNorm - nx) / rx;
         if (dx * dx + dy * dy <= 1) {
-          coverageGrid[idx] = 1;
-          coveredCount++;
+          exploredGrid[idx] = 1;
+          exploredCount++;
         }
       }
     }
 
-    if (!hasTriggeredReveal && coveredCount / TOTAL_CELLS >= threshold) {
+    if (exploredCount / TOTAL_CELLS >= threshold) {
       hasTriggeredReveal = true;
       hint.classList.add('is-faded');
       apologyArea.classList.add('is-revealed');
     }
   }
 
-  function processBrushMove(x, y) {
+  function renderCleanTop() {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(topBuffer, 0, 0);
+  }
+
+  function renderFrame(dt) {
     if (!canvasReady) return;
 
-    if (!hasStartedBrushing) {
-      hasStartedBrushing = true;
-      hint.classList.add('is-faded');
-    }
+    const presenceTarget = pointerInside ? 1 : 0;
+    const presenceRate = pointerInside ? 12 : 5.5;
+    cursorPresence += (presenceTarget - cursorPresence) * Math.min(1, dt * presenceRate);
+    if (!pointerInside && cursorPresence < 0.01) cursorPresence = 0;
 
-    const baseRadius = Math.max(42, logicalW * 0.068);
+    const prevX = smoothX;
+    const prevY = smoothY;
+    smoothX += (targetX - smoothX) * Math.min(1, dt * 18);
+    smoothY += (targetY - smoothY) * Math.min(1, dt * 18);
+    velX = (smoothX - prevX) * 0.7;
+    velY = (smoothY - prevY) * 0.7;
 
-    if (!lastPt) {
-      phase += 0.35;
-      stampLiquidBlob(ctx, x, y, baseRadius, phase, 0, 0, 1);
-      markCoverage(x, y, baseRadius);
-      lastPt = { x, y };
-      return;
-    }
+    wobblePhase += dt * 3.1;
 
-    const dx = x - lastPt.x;
-    const dy = y - lastPt.y;
-    const dist = Math.hypot(dx, dy);
-
-    if (dist < 2) return;
-
-    const stepSize = 11;
-    const steps = Math.min(Math.ceil(dist / stepSize), 18);
-
-    for (let s = 1; s <= steps; s++) {
-      const t = s / steps;
-      const ix = lastPt.x + dx * t;
-      const iy = lastPt.y + dy * t;
-      phase += 0.22;
-      stampLiquidBlob(ctx, ix, iy, baseRadius, phase, dx, dy, 1);
-      markCoverage(ix, iy, baseRadius);
-    }
-
-    // Spawn occasional tiny liquid edge droplet for organic fluid bloom
-    if (!reducedMotion && activeDroplets.length < 10 && Math.random() < 0.32) {
-      const angle = Math.random() * Math.PI * 2;
-      const offset = baseRadius * (0.62 + Math.random() * 0.32);
-      activeDroplets.push({
-        x: x + Math.cos(angle) * offset,
-        y: y + Math.sin(angle) * offset,
-        r: 10 + Math.random() * 10,
-        maxR: 18 + Math.random() * 14,
-        phase: phase + Math.random() * 3,
-        life: 0,
-      });
-    }
-
-    lastPt = { x, y };
-  }
-
-  function tick() {
-    rafId = null;
-
-    if (pendingPoint) {
-      processBrushMove(pendingPoint.x, pendingPoint.y);
-      pendingPoint = null;
-    }
-
-    if (activeDroplets.length > 0 && canvasReady) {
-      const remaining = [];
-      for (let i = 0; i < activeDroplets.length; i++) {
-        const d = activeDroplets[i];
-        d.life += 0.14;
-        const currR = d.r + (d.maxR - d.r) * Math.min(d.life, 1);
-        stampLiquidBlob(ctx, d.x, d.y, currR, d.phase + d.life, 0, 0, 0.55);
-        markCoverage(d.x, d.y, currR * 0.75);
-        if (d.life < 1) {
-          remaining.push(d);
+    if (trailBlobs.length > 0) {
+      const nextTrails = [];
+      for (let i = 0; i < trailBlobs.length; i++) {
+        const b = trailBlobs[i];
+        b.life -= dt * 1.45;
+        if (b.life > 0.02) {
+          nextTrails.push(b);
         }
       }
-      activeDroplets = remaining;
+      trailBlobs = nextTrails;
     }
 
-    if (pendingPoint || activeDroplets.length > 0) {
+    renderCleanTop();
+
+    const active = cursorPresence > 0.01 || trailBlobs.length > 0;
+    if (!active) return;
+
+    const baseRadius = getBaseRadius();
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalCompositeOperation = 'destination-out';
+
+    for (let i = 0; i < trailBlobs.length; i++) {
+      const b = trailBlobs[i];
+      const eased = b.life * b.life;
+      punchLiquidBlob(
+        ctx,
+        b.x,
+        b.y,
+        b.r * (0.28 + 0.72 * eased),
+        b.phase + (1 - b.life) * 1.8,
+        b.vx * eased,
+        b.vy * eased,
+        eased * 0.92
+      );
+    }
+
+    if (cursorPresence > 0.01) {
+      const easedPresence = cursorPresence * (2 - cursorPresence);
+      punchLiquidBlob(
+        ctx,
+        smoothX,
+        smoothY,
+        baseRadius * easedPresence,
+        wobblePhase,
+        velX,
+        velY,
+        easedPresence
+      );
+    }
+
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  function tick(timestamp) {
+    rafId = null;
+    if (destroyed) return;
+
+    if (!lastFrameTime) lastFrameTime = timestamp;
+    const dt = Math.min((timestamp - lastFrameTime) / 1000, 0.05);
+    lastFrameTime = timestamp;
+
+    renderFrame(dt);
+
+    const stillActive = pointerInside || cursorPresence > 0.01 || trailBlobs.length > 0;
+    if (stillActive && !reducedMotion) {
       rafId = requestAnimationFrame(tick);
+    } else {
+      lastFrameTime = 0;
+      if (!pointerInside) {
+        renderCleanTop();
+      }
     }
   }
 
-  function scheduleTick() {
-    if (rafId === null) {
-      rafId = requestAnimationFrame(tick);
-    }
+  function ensureRunning() {
+    if (reducedMotion || rafId !== null) return;
+    lastFrameTime = 0;
+    rafId = requestAnimationFrame(tick);
   }
 
   function toViewportCoords(clientX, clientY) {
@@ -404,26 +449,112 @@ export function createLiquidRevealPage({ onForgive, onNotForgive }) {
     };
   }
 
+  function spawnTrailPoints(fromX, fromY, toX, toY, dx, dy) {
+    if (reducedMotion) return;
+    const baseRadius = getBaseRadius();
+    const dist = Math.hypot(toX - fromX, toY - fromY);
+    const steps = Math.min(Math.max(1, Math.ceil(dist / 30)), 6);
+
+    for (let s = 1; s <= steps; s++) {
+      const t = s / steps;
+      if (trailBlobs.length >= MAX_TRAIL_BLOBS) {
+        trailBlobs.shift();
+      }
+      trailBlobs.push({
+        x: fromX + (toX - fromX) * t,
+        y: fromY + (toY - fromY) * t,
+        r: baseRadius * (0.72 + Math.random() * 0.22),
+        vx: dx * 0.35,
+        vy: dy * 0.35,
+        phase: wobblePhase + s * 0.45,
+        life: 1,
+      });
+    }
+  }
+
   function onPointerEnter(e) {
     const pt = toViewportCoords(e.clientX, e.clientY);
-    lastPt = null;
+    pointerInside = true;
+    targetX = pt.x;
+    targetY = pt.y;
+    smoothX = pt.x;
+    smoothY = pt.y;
+    lastTrailX = pt.x;
+    lastTrailY = pt.y;
+
     cursorHalo.style.transform = `translate3d(${pt.cssX}px, ${pt.cssY}px, 0)`;
     cursorHalo.classList.add('is-visible');
-    pendingPoint = { x: pt.x, y: pt.y };
-    scheduleTick();
+
+    if (reducedMotion && canvasReady) {
+      const baseRadius = getBaseRadius();
+      renderCleanTop();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.globalCompositeOperation = 'destination-out';
+      punchLiquidBlob(ctx, pt.x, pt.y, baseRadius, wobblePhase, 0, 0, 1);
+      ctx.globalCompositeOperation = 'source-over';
+      markExploration(pt.x, pt.y, baseRadius);
+    } else {
+      ensureRunning();
+    }
   }
 
   function onPointerMove(e) {
     const pt = toViewportCoords(e.clientX, e.clientY);
+    pointerInside = true;
+
+    if (!hasStartedExploring) {
+      hasStartedExploring = true;
+      hint.classList.add('is-faded');
+    }
+
+    const fromX = lastTrailX ?? pt.x;
+    const fromY = lastTrailY ?? pt.y;
+    const dx = pt.x - fromX;
+    const dy = pt.y - fromY;
+    const dist = Math.hypot(dx, dy);
+
+    targetX = pt.x;
+    targetY = pt.y;
+
     cursorHalo.style.transform = `translate3d(${pt.cssX}px, ${pt.cssY}px, 0)`;
     cursorHalo.classList.add('is-visible');
-    pendingPoint = { x: pt.x, y: pt.y };
-    scheduleTick();
+
+    const baseRadius = getBaseRadius();
+    markExploration(pt.x, pt.y, baseRadius);
+
+    if (reducedMotion) {
+      if (canvasReady) {
+        renderCleanTop();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.globalCompositeOperation = 'destination-out';
+        punchLiquidBlob(ctx, pt.x, pt.y, baseRadius, wobblePhase, dx, dy, 1);
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      return;
+    }
+
+    if (dist >= 16) {
+      spawnTrailPoints(fromX, fromY, pt.x, pt.y, dx, dy);
+      lastTrailX = pt.x;
+      lastTrailY = pt.y;
+    }
+
+    ensureRunning();
   }
 
   function onPointerLeave() {
-    lastPt = null;
+    pointerInside = false;
+    lastTrailX = null;
+    lastTrailY = null;
     cursorHalo.classList.remove('is-visible');
+
+    if (reducedMotion && canvasReady) {
+      trailBlobs = [];
+      cursorPresence = 0;
+      renderCleanTop();
+    } else {
+      ensureRunning();
+    }
   }
 
   function handleForgiveClick() {
@@ -443,6 +574,7 @@ export function createLiquidRevealPage({ onForgive, onNotForgive }) {
   return {
     element: section,
     destroy: () => {
+      destroyed = true;
       if (rafId !== null) cancelAnimationFrame(rafId);
       viewport.removeEventListener('pointerenter', onPointerEnter);
       viewport.removeEventListener('pointermove', onPointerMove);
