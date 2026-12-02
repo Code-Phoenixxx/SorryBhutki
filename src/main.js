@@ -3,6 +3,7 @@ import './styles/global.css';
 import './styles/pages.css';
 
 import { createDecorationsLayer } from './components/Decorations.js';
+import { createCuteParticlesLayer } from './components/CuteParticles.js';
 import { createHeartLockPage } from './components/HeartLock.js';
 import { createPictureFramePage } from './components/PictureFrame.js';
 import { createLiquidRevealPage } from './components/LiquidReveal.js';
@@ -11,9 +12,11 @@ import { createOutroPage } from './components/OutroPage.js';
 
 const app = document.getElementById('app');
 
-// Mount lightweight ambient floating decorations once
+// Mount lightweight ambient floating decorations & animated cute particles once across all pages
 const decorations = createDecorationsLayer();
+const particles = createCuteParticlesLayer();
 document.body.prepend(decorations.element);
+document.body.prepend(particles.element);
 
 // Flow-gated state: strictly follows Page 1 -> Page 2 -> Page 3 -> Page 4
 let currentRoute = 'lock';

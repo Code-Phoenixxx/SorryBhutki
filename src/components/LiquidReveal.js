@@ -95,6 +95,54 @@ function stampLiquidBlob(ctx, cx, cy, baseRadius, phase, vx, vy, strength = 1) {
   ctx.restore();
 }
 
+function createRevealCornerCharm(kind) {
+  switch (kind) {
+    case 'heart-left':
+      return `
+        <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#e11d48" d="M12 20.5s-7.2-4.4-9.2-8.7C1.4 8.7 3.2 5.2 6.6 4.7c2-.3 4 .7 5.4 2.4 1.4-1.7 3.4-2.7 5.4-2.4 3.4.5 5.2 4 3.8 7.1-2 4.3-9.2 8.7-9.2 8.7z"/>
+          <ellipse cx="7.4" cy="7.8" rx="1.9" ry="1.1" transform="rotate(-25 7.4 7.8)" fill="rgba(255,255,255,0.45)"/>
+        </svg>
+      `;
+    case 'flower-right': {
+      const backPetals = Array.from({ length: 10 }, (_, i) => {
+        const deg = i * 36;
+        return `<ellipse cx="16" cy="5.6" rx="2.3" ry="4.7" fill="#fbbf24" transform="rotate(${deg} 16 16)"/>`;
+      }).join('');
+      const frontPetals = Array.from({ length: 10 }, (_, i) => {
+        const deg = i * 36 + 18;
+        return `<ellipse cx="16" cy="6.1" rx="2.1" ry="4.2" fill="#fde68a" transform="rotate(${deg} 16 16)"/>`;
+      }).join('');
+      return `
+        <svg width="35" height="35" viewBox="0 0 32 32" aria-hidden="true">
+          ${backPetals}
+          ${frontPetals}
+          <circle cx="16" cy="16" r="5.2" fill="#7c4d3e"/>
+          <circle cx="16" cy="16" r="2.5" fill="#f59e0b"/>
+        </svg>
+      `;
+    }
+    case 'flower-bottom':
+      return `
+        <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="7" r="5.2" fill="#ffb3cc"/>
+          <circle cx="24.5" cy="13.2" r="5.2" fill="#ffb3cc"/>
+          <circle cx="21.2" cy="23" r="5.2" fill="#ffb3cc"/>
+          <circle cx="10.8" cy="23" r="5.2" fill="#ffb3cc"/>
+          <circle cx="7.5" cy="13.2" r="5.2" fill="#ffb3cc"/>
+          <circle cx="16" cy="16" r="4.6" fill="#fff5c0"/>
+        </svg>
+      `;
+    case 'sparkle-bottom':
+    default:
+      return `
+        <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#fffdf7" stroke="#f5d061" stroke-width="1.3" d="M12 2l2.1 7.9L22 12l-7.9 2.1L12 22l-2.1-7.9L2 12l7.9-2.1z"/>
+        </svg>
+      `;
+  }
+}
+
 export function createLiquidRevealPage({ onForgive, onNotForgive }) {
   const threshold = CONFIG.revealPage.revealThreshold;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -112,6 +160,22 @@ export function createLiquidRevealPage({ onForgive, onNotForgive }) {
 
   const frame = document.createElement('div');
   frame.className = 'reveal-frame';
+
+  const charmTL = document.createElement('div');
+  charmTL.className = 'reveal-corner-charm reveal-corner-charm--tl';
+  charmTL.innerHTML = createRevealCornerCharm('heart-left');
+
+  const charmTR = document.createElement('div');
+  charmTR.className = 'reveal-corner-charm reveal-corner-charm--tr';
+  charmTR.innerHTML = createRevealCornerCharm('flower-right');
+
+  const charmBL = document.createElement('div');
+  charmBL.className = 'reveal-corner-charm reveal-corner-charm--bl';
+  charmBL.innerHTML = createRevealCornerCharm('flower-bottom');
+
+  const charmBR = document.createElement('div');
+  charmBR.className = 'reveal-corner-charm reveal-corner-charm--br';
+  charmBR.innerHTML = createRevealCornerCharm('sparkle-bottom');
 
   const viewport = document.createElement('div');
   viewport.className = 'reveal-viewport';
@@ -144,7 +208,7 @@ export function createLiquidRevealPage({ onForgive, onNotForgive }) {
   `;
 
   viewport.append(bottomImg, canvas, cursorHalo);
-  frame.appendChild(viewport);
+  frame.append(charmTL, charmTR, charmBL, charmBR, viewport);
 
   // Delayed apology text and two buttons underneath
   const apologyArea = document.createElement('div');
@@ -179,8 +243,8 @@ export function createLiquidRevealPage({ onForgive, onNotForgive }) {
   let hasStartedBrushing = false;
   let hasTriggeredReveal = false;
   let canvasReady = false;
-  let logicalW = 620;
-  let logicalH = 465;
+  let logicalW = 700;
+  let logicalH = 525;
   let dpr = 1;
   let phase = 0.4;
   let lastPt = null;
@@ -194,8 +258,8 @@ export function createLiquidRevealPage({ onForgive, onNotForgive }) {
   const topImg = new Image();
   topImg.decoding = 'async';
   topImg.onload = () => {
-    logicalW = viewport.clientWidth || 620;
-    logicalH = viewport.clientHeight || 465;
+    logicalW = viewport.clientWidth || 700;
+    logicalH = viewport.clientHeight || 525;
     dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     canvas.width = Math.round(logicalW * dpr);
     canvas.height = Math.round(logicalH * dpr);
@@ -247,7 +311,7 @@ export function createLiquidRevealPage({ onForgive, onNotForgive }) {
       hint.classList.add('is-faded');
     }
 
-    const baseRadius = Math.max(38, logicalW * 0.068);
+    const baseRadius = Math.max(42, logicalW * 0.068);
 
     if (!lastPt) {
       phase += 0.35;

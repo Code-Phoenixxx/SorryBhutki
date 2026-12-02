@@ -21,6 +21,25 @@ function createCornerHeart(fillColor) {
   `;
 }
 
+function createCornerSunflower() {
+  const backPetals = Array.from({ length: 10 }, (_, i) => {
+    const deg = i * 36;
+    return `<ellipse cx="16" cy="5.6" rx="2.3" ry="4.7" fill="#fbbf24" transform="rotate(${deg} 16 16)"/>`;
+  }).join('');
+  const frontPetals = Array.from({ length: 10 }, (_, i) => {
+    const deg = i * 36 + 18;
+    return `<ellipse cx="16" cy="6.1" rx="2.1" ry="4.2" fill="#fde68a" transform="rotate(${deg} 16 16)"/>`;
+  }).join('');
+  return `
+    <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true">
+      ${backPetals}
+      ${frontPetals}
+      <circle cx="16" cy="16" r="5.2" fill="#7c4d3e"/>
+      <circle cx="16" cy="16" r="2.5" fill="#f59e0b"/>
+    </svg>
+  `;
+}
+
 export function createPictureFramePage({ onContinue }) {
   const section = document.createElement('section');
   section.className = 'page-stage';
@@ -46,7 +65,7 @@ export function createPictureFramePage({ onContinue }) {
 
   const cornerBR = document.createElement('div');
   cornerBR.className = 'frame-corner-badge frame-corner-badge--br';
-  cornerBR.innerHTML = createCornerFlower('#ffb3cc', '#fef08a');
+  cornerBR.innerHTML = createCornerSunflower();
 
   const frameInner = document.createElement('div');
   frameInner.className = 'picture-frame-inner';

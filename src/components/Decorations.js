@@ -2,7 +2,7 @@ import { CONFIG } from '../config.js';
 
 const DECOR_ITEMS = [
   { kind: 'heart', top: '8%', left: '6%', size: 22, dur: '6.5s', delay: '-0.8s', y: '-12px', rotA: '-8deg', rotB: '6deg' },
-  { kind: 'flower', top: '14%', right: '7%', size: 28, dur: '7.4s', delay: '-2.1s', y: '-14px', rotA: '4deg', rotB: '-8deg' },
+  { kind: 'sunflower', top: '14%', right: '7%', size: 28, dur: '7.4s', delay: '-2.1s', y: '-14px', rotA: '4deg', rotB: '-8deg' },
   { kind: 'sparkle', top: '24%', left: '12%', size: 18, dur: '4.2s', delay: '-1.2s' },
   { kind: 'star', top: '12%', left: '25%', size: 16, dur: '6.8s', delay: '-3.0s', y: '-10px', rotA: '-6deg', rotB: '8deg' },
   { kind: 'heart', top: '28%', right: '11%', size: 18, dur: '7.1s', delay: '-1.5s', y: '-11px', rotA: '6deg', rotB: '-6deg' },
@@ -10,7 +10,7 @@ const DECOR_ITEMS = [
   { kind: 'flower', top: '54%', right: '5%', size: 24, dur: '7.8s', delay: '-2.8s', y: '-13px', rotA: '-5deg', rotB: '7deg' },
   { kind: 'heart', top: '74%', left: '8%', size: 24, dur: '6.9s', delay: '-1.9s', y: '-12px', rotA: '-7deg', rotB: '5deg' },
   { kind: 'star', top: '82%', right: '12%', size: 18, dur: '6.3s', delay: '-0.6s', y: '-10px', rotA: '5deg', rotB: '-7deg' },
-  { kind: 'flower', top: '84%', left: '19%', size: 24, dur: '7.6s', delay: '-3.4s', y: '-11px', rotA: '-6deg', rotB: '6deg' },
+  { kind: 'sunflower', top: '84%', left: '19%', size: 26, dur: '7.6s', delay: '-3.4s', y: '-11px', rotA: '-6deg', rotB: '6deg' },
   { kind: 'sparkle', top: '68%', right: '16%', size: 17, dur: '4.5s', delay: '-2.2s' },
   { kind: 'heart', top: '10%', right: '22%', size: 16, dur: '7.2s', delay: '-2.5s', y: '-10px', rotA: '-5deg', rotB: '9deg' },
 ];
@@ -34,6 +34,23 @@ function createSvgMarkup(kind, colorSet, index) {
           <circle cx="10.8" cy="23" r="5" fill="${petal}"/>
           <circle cx="7.5" cy="13.2" r="5" fill="${petal}"/>
           <circle cx="16" cy="16" r="4.5" fill="${colorSet.pastelYellow}"/>
+        </svg>`;
+    }
+    case 'sunflower': {
+      const backPetals = Array.from({ length: 10 }, (_, i) => {
+        const deg = i * 36;
+        return `<ellipse cx="16" cy="5.8" rx="2.3" ry="4.6" fill="#fbbf24" transform="rotate(${deg} 16 16)"/>`;
+      }).join('');
+      const frontPetals = Array.from({ length: 10 }, (_, i) => {
+        const deg = i * 36 + 18;
+        return `<ellipse cx="16" cy="6.2" rx="2.1" ry="4.2" fill="${colorSet.pastelYellow}" transform="rotate(${deg} 16 16)"/>`;
+      }).join('');
+      return `
+        <svg viewBox="0 0 32 32" width="100%" height="100%" aria-hidden="true">
+          ${backPetals}
+          ${frontPetals}
+          <circle cx="16" cy="16" r="5.2" fill="#7c4d3e"/>
+          <circle cx="16" cy="16" r="2.5" fill="#f59e0b"/>
         </svg>`;
     }
     case 'star':
